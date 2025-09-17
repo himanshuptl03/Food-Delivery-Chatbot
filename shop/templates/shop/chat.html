@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <title>Food Ordering Chatbot</title>
+    <!-- Font Awesome -->
+    <link
+      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
+      rel="stylesheet"
+    />
+
+    <!-- Google Fonts -->
+    <link
+      href="https://fonts.googleapis.com/css?family=Roboto:300,400,500,700&display=swap"
+      rel="stylesheet"
+    />
+
+    <!-- MDB -->
+    <link
+      href="https://cdnjs.cloudflare.com/ajax/libs/mdb-ui-kit/7.3.2/mdb.min.css"
+      rel="stylesheet"
+    />
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+<style>
+  /* Chatbox container styling */
+  #chat-box {
+    border: 1px solid #ccc;
+    padding: 10px;
+    width: 100%;
+    height: 400px; /* Set a fixed height for the chat box */
+    overflow-y: auto; /* Add vertical scroll when content overflows */
+    margin-bottom: 10px;
+    background-color: #f8f9fa;
+    display: flex;
+    flex-direction: column-reverse; /* Ensures that new messages appear at the bottom */
+  }
+
+  /* Ensure that the chat log scrolls correctly */
+  #chat-log {
+    flex-grow: 1; /* Allows the chat log to take available space */
+    overflow-y: auto; /* Scroll when the messages overflow */
+  }
+
+  /* Option button styling */
+  .option-button {
+    margin: 5px;
+    padding: 5px 10px;
+    background-color: #f0f0f0;
+    border: 1px solid #ccc;
+    cursor: pointer;
+    display: inline-block;
+    border-radius: 5px;
+  }
+
+  /* Chat bubble for user */
+  .user-message {
+    background-color: aqua;
+    padding: 8px;
+    border-radius: 16px;
+    margin-top: 4px;
+  }
+
+  /* Chat bubble for bot */
+  .bot-message {
+    background-color: rgb(177, 175, 175);
+    padding: 8px;
+    border-radius: 16px;
+  }
+
+/* The input container stays at the bottom */
+.chat-input-container {
+  display: flex;
+  align-items: center;
+  position: flex;
+  bottom: 0;
+  padding: 10px;
+  background-color: white; /* You can change the background as needed */
+}
+
+/* Ensures the input field stretches to the left */
+.chat-input-container input {
+  flex-grow: 1;
+  margin-right: 10px;
+}
+  /* Ensure the input field stays at the bottom of the chat */
+  #user-input {
+    position: absolute;
+    bottom: 0;
+    width: 100%;
+    padding: 10px;
+    border: none;
+    border-top: 1px solid #ccc;
+    background-color: #fff;
+  }
+
+  /* Optional: Style the "Send" button */
+  .send-button {
+    position: absolute;
+    bottom: 10px;
+    right: 10px;
+  }
+</style>
+
+</head>
+<body>
+<section>
+  <div class="container py-5 fixed-bottom">
+    <div class="row d-flex justify-content-end">
+      <div class="col-md-8 col-lg-6 col-xl-4">
+        <!-- Buttons trigger collapse -->
+        <a
+          class="btn-block rounded-circle"
+          role="button"
+          aria-expanded="false"
+          aria-controls="collapseExample"
+          onclick="toggleChatbot()"
+        >
+          <div
+            class="btn btn-info btn-lg btn-block d-flex justify-content-between align-items-center"
+          >
+            <span>Chat to Order</span>
+            <i class="fas fa-chevron-up"></i>
+          </div>
+        </a>
+
+        <!-- Collapsed content -->
+        <div class="collapse mt-3" id="toggle-chat-bot">
+          <div class="card" id="chat-box">
+            <div class="card-body">
+              <!-- This div holds the chat messages -->
+              <div
+                class="card-body"
+                id="chat-log"
+              ></div>
+            </div>
+            <!-- Input field container -->
+            <div class="chat-input-container">
+              <input
+                id="user-input"
+                type="text"
+                class="form-control form-control-lg"
+                placeholder="Type message"
+                onkeyup="checkEnter(event)"
+              />
+              <a class="ms-3 text-muted send-button" onclick="sendMessage()">
+                <i class="fas fa-paper-plane"></i>
+              </a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- Container for showing order options -->
+
+<script>
+function checkEnter(event) {
+    if (event.key === "Enter") {
+        sendMessage();
+    }
+}
+
+    function toggleChatbot() {
+        var chatbotDialog = document.getElementById("toggle-chat-bot");
+        chatbotDialog.style.display =
+        chatbotDialog.style.display === "none" ? "block" : "none";
+    }
+
+function sendMessage(message = null) {
+    var userMessage = message || $("#user-input").val();
+    $("#user-input").val(""); // Clear the input field
+    $("#chat-log").append(`
+        <p style="background-color: aqua; padding: 8px; border-radius: 16px; margin-top: 8px;">
+            <strong>You:</strong> ${userMessage}
+        </p>
+    `);
+
+    $("#chat-box").scrollTop($("#chat-box")[0].scrollHeight); // Scroll to bottom
+
+    $.ajax({
+        url: "{% url 'chatbot' %}",
+        method: "POST",
+        data: {
+            message: userMessage,
+            csrfmiddlewaretoken: "{{ csrf_token }}",
+        },
+        success: function (response) {
+            // Replace \n with <br> and add bold formatting to the numbering
+            var formattedResponse = response.response.replace(/\n/g, "<br>").replace(/(\d+)/g, "<strong>$1</strong>");
+
+            $("#chat-log").append(`
+                <p style="background-color: rgb(177, 175, 175); padding: 8px; border-radius: 16px;">
+                    <strong>Bot:</strong> ${formattedResponse}
+                </p>
+            `);
+            $("#chat-box").scrollTop($("#chat-box")[0].scrollHeight); // Scroll to bottom
+        },
+    });
+}
+
+function displayCategoryOptions(response) {
+    // Extract categories and display them as buttons
+    const categories = extractCategoriesFromResponse(response);
+    categories.forEach((category) => {
+        $("#options-container").append(
+            `<div class="option-button" onclick="sendMessage('${category}')">${category}</div>`
+        );
+    });
+}
+
+function displayItemOptions(response) {
+    // Extract items and display them as buttons
+    const items = extractItemsFromResponse(response);
+    items.forEach((item) => {
+        $("#options-container").append(
+            `<div class="option-button" onclick="sendMessage('${item.id}')">${item.name} : Rs ${item.price}</div>`
+        );
+    });
+}
+
+function extractCategoriesFromResponse(response) {
+    // Extract categories from the response text
+    return response.split("\n").slice(1, -1);  // Example: extracting categories from the response
+}
+
+function extractItemsFromResponse(response) {
+    // Extract items from the response text and format them
+    return response.split("\n").slice(1, -1).map(item => {
+        const [id, name, price] = item.split(" - ");
+        return { id, name, price };
+    });
+}
+
+      {% comment %} function sendMessage(message = null) {
+        var userMessage = message || $("#user-input").val();
+        $("#user-input").val(""); // Clear the input field
+        $("#chat-log").append(`
+            <p style="background-color: aqua; padding: 8px; border-radius: 16px; margin-top: 8px;">
+            <strong>You:</strong> ${userMessage}
+            </p>
+        `);
+        $("#options-container").empty(); // Clear any existing options
+
+        $.ajax({
+          url: "{% url 'chatbot' %}",
+          method: "POST",
+          data: {
+            message: userMessage,
+            csrfmiddlewaretoken: "{{ csrf_token }}",
+          },
+          success: function (response) {
+            $("#chat-log").append(`
+            <p style=" background-color: rgb(177, 175, 175);padding: 8px;border-radius: 16px;">
+            <strong>Bot:</strong> ${response.response}
+            </p>
+        `);
+            // Check the response and display options if needed
+            if (response.response.includes("menu")) {
+              displayOrderOptions();
+            } else if (response.response.includes("quantity")) {
+              displayQuantityOptions();
+            } else {
+              displayOptions();
+            }
+            $("#chat-box").scrollTop($("#chat-box")[0].scrollHeight); // Scroll to bottom
+          },
+        });
+      }
+
+      // Function to display menu options as clickable buttons
+      function displayOrderOptions() {
+        const items = [
+          { id: "1", name: "Pizza" },
+          { id: "2", name: "Burger" },
+          { id: "3", name: "Pasta" },
+        ];
+
+        items.forEach((item) => {
+          $("#options-container").append(
+            `<div class="option-button" onclick="sendMessage('${item.id}')">${item.name}</div>`
+          );
+        });
+      }
+      // Function to display menu options as clickable buttons
+      function displayOptions() {
+        const items = [
+          { id: "1", name: "Place Order" },
+          { id: "2", name: "Track order" },
+        ];
+
+        items.forEach((item) => {
+          $("#options-container").append(
+            `<div class="option-button" onclick="sendMessage('${item.id}')">${item.name}</div>`
+          );
+        });
+      }
+
+      // Function to display quantity options as clickable buttons
+      function displayQuantityOptions() {
+        const quantities = [1, 2, 3, 4, 5]; // You can adjust these options as needed
+
+        quantities.forEach((quantity) => {
+          $("#options-container").append(
+            `<div class="option-button" onclick="sendMessage('${quantity}')">${quantity}</div>`
+          );
+        });
+      }
+       {% endcomment %}
+    </script>
+  </body>
+</html>
